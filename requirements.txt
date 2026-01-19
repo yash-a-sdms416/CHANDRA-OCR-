@@ -1,0 +1,35 @@
+# API Framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+python-multipart>=0.0.6
+
+# Core Dependencies
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# Chandra OCR
+# Install via: pip install chandra-ocr
+# Or use vLLM server mode (no direct dependency needed)
+
+# Image Processing
+Pillow>=10.0.0
+pdf2image>=1.16.0
+pypdf>=3.17.0
+opencv-python>=4.8.0
+scikit-image>=0.21.0
+
+# Accuracy Calculation
+rapidfuzz>=3.0.0
+sentence-transformers>=2.2.0
+scikit-learn>=1.3.0
+numpy>=1.24.0
+
+# Utilities
+httpx>=0.25.0
+aiofiles>=23.2.0
+
+# Task Queue (Celery)
+celery>=5.3.0
+redis>=5.0.0

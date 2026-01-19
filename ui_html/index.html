@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Verifier (Chandra + Qwen)</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 Document Verification System</h1>
+            <p class="subtitle">Verify documents using Chandra OCR + Qwen2.5 AI-powered accuracy scoring</p>
+        </header>
+
+        <div class="config-section">
+            <h2>⚙️ Configuration</h2>
+            <div class="form-group">
+                <label for="apiUrl">API Base URL:</label>
+                <input type="text" id="apiUrl" value="" placeholder="http://localhost:5002">
+                <small style="color: var(--text-secondary); font-size: 0.9em;">Auto-detected from current page URL. Change if needed.</small>
+            </div>
+            <div class="form-group">
+                <label for="bearerToken">Bearer Token (Required):</label>
+                <input type="password" id="bearerToken" placeholder="Enter Bearer token (required for /api/v1/verify)">
+                <small style="color: var(--text-secondary); font-size: 0.9em;">Required - Set BEARER_TOKEN in server .env file</small>
+            </div>
+            <div class="form-group">
+                <label for="apiToken">API Token (optional):</label>
+                <input type="password" id="apiToken" placeholder="Leave empty if API token is not required">
+                <small style="color: var(--text-secondary); font-size: 0.9em;">Optional - For general API protection</small>
+            </div>
+            <div class="form-group">
+                <label for="appNo">Application Number (Required):</label>
+                <input type="text" id="appNo" placeholder="Enter unique application number (e.g., SJG635YS)">
+                <small style="color: var(--text-secondary); font-size: 0.9em;">Required - Unique identifier for this verification request</small>
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="testMode" checked>
+                    <span style="margin-left: 8px;">Test Mode - Manual Result Entry (for local testing without webhook)</span>
+                </label>
+                <small style="color: var(--text-secondary); font-size: 0.9em; display: block; margin-top: 5px;">
+                    When enabled, you can manually paste webhook results JSON after submission
+                </small>
+            </div>
+        </div>
+
+        <div class="documents-section">
+            <div class="section-header">
+                <h2>📋 Documents</h2>
+                <button id="addDocumentBtn" class="btn btn-primary">+ Add Document</button>
+            </div>
+            <div id="documentsContainer"></div>
+        </div>
+
+        <div class="actions-section">
+            <button id="submitBtn" class="btn btn-submit" disabled>🚀 Submit for Verification</button>
+            <button id="clearBtn" class="btn btn-secondary">🗑️ Clear All</button>
+        </div>
+
+        <div id="loadingSection" class="loading-section hidden">
+            <div class="spinner"></div>
+            <p>Processing documents... This may take a few moments.</p>
+        </div>
+
+        <div id="resultsSection" class="results-section hidden">
+            <h2>📊 Results</h2>
+            <div id="summarySection" class="summary-section"></div>
+            <div id="detailedResults" class="detailed-results"></div>
+        </div>
+
+        <div id="errorSection" class="error-section hidden">
+            <h3>❌ Error</h3>
+            <div id="errorMessage"></div>
+        </div>
+
+        <div id="testModeSection" class="test-mode-section hidden">
+            <h2>🧪 Test Mode - Enter Results Manually</h2>
+            <p style="margin-bottom: 15px; color: var(--text-secondary);">
+                Since the new system uses webhooks, paste the webhook response JSON here to view results:
+            </p>
+            <div class="form-group">
+                <label for="manualResults">Webhook Response JSON:</label>
+                <textarea id="manualResults" rows="10" placeholder='Paste webhook response JSON here, e.g. {"success": true, "service_name": "PT5", "total_documents": 1, ...}'></textarea>
+            </div>
+            <button id="processManualResultsBtn" class="btn btn-primary">Process Results</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

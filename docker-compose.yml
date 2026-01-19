@@ -1,0 +1,210 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: chandra-doc-verifier-redis
+    ports:
+      - "6379:6379"
+    # Use Redis configuration file for reliable settings
+    command: redis-server /etc/redis/redis.conf
+    volumes:
+      - ./redis.conf:/etc/redis/redis.conf:ro
+    networks:
+      - doc-verifier-network
+    restart: unless-stopped
+    healthcheck:
+      # Test Redis is accepting connections and verify bind config
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG && redis-cli CONFIG GET bind | grep -q 0.0.0.0"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chandra-doc-verifier-api
+    ports:
+      - "5002:5002"
+    environment:
+      # Chandra OCR Configuration
+      - CHANDRA_MODEL_NAME=${CHANDRA_MODEL_NAME:-datalab-to/chandra-v1}
+      - CHANDRA_INFERENCE_MODE=${CHANDRA_INFERENCE_MODE:-hf}
+      - CHANDRA_SERVER_URL=${CHANDRA_SERVER_URL:-}
+      - CHANDRA_MAX_OUTPUT_TOKENS=${CHANDRA_MAX_OUTPUT_TOKENS:-100000}
+      - CHANDRA_INCLUDE_IMAGES=${CHANDRA_INCLUDE_IMAGES:-false}
+      - CHANDRA_INCLUDE_HEADERS_FOOTERS=${CHANDRA_INCLUDE_HEADERS_FOOTERS:-true}
+      
+      # Qwen2.5 Configuration
+      - QWEN_SERVER_URL=${QWEN_SERVER_URL:-http://host.docker.internal:8000}
+      - QWEN_TEMPERATURE=${QWEN_TEMPERATURE:-0.7}
+      - QWEN_MAX_TOKENS=${QWEN_MAX_TOKENS:-2000}
+      - QWEN_TIMEOUT_SECONDS=${QWEN_TIMEOUT_SECONDS:-120}
+      - QWEN_CONTEXT_LIMIT=${QWEN_CONTEXT_LIMIT:-32768}
+      
+      # Model Configuration (legacy compatibility)
+      - DEFAULT_MODEL=${DEFAULT_MODEL:-Chandra + Qwen2.5-7B-Instruct}
+      - DEFAULT_TEMPERATURE=${DEFAULT_TEMPERATURE:-0.7}
+      - DEFAULT_MAX_TOKENS=${DEFAULT_MAX_TOKENS:-2000}
+      - API_TIMEOUT_SECONDS=${API_TIMEOUT_SECONDS:-120}
+      
+      # Preprocessing Mode (per document type)
+      # 0 = No preprocessing, 1 = Token optimization, 2 = Quality enhancement
+      - PREPROCESSING_INDEX_2=${PREPROCESSING_INDEX_2:-0}
+      - PREPROCESSING_NOC=${PREPROCESSING_NOC:-1}
+      - PREPROCESSING_NO_DUES=${PREPROCESSING_NO_DUES:-1}
+      
+      # Image Optimization Settings
+      - MAX_IMAGE_WIDTH=${MAX_IMAGE_WIDTH:-1536}
+      - MAX_IMAGE_HEIGHT=${MAX_IMAGE_HEIGHT:-1536}
+      - JPEG_QUALITY=${JPEG_QUALITY:-85}
+      - ENABLE_AUTO_CROP=${ENABLE_AUTO_CROP:-false}
+      - ENABLE_GRAYSCALE=${ENABLE_GRAYSCALE:-false}
+      
+      # Embedding Model
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-intfloat/multilingual-e5-base}
+      - EMBEDDING_DIMENSION=${EMBEDDING_DIMENSION:-768}
+      
+      # API Configuration
+      - API_HOST=0.0.0.0
+      - API_PORT=5002
+      - API_TITLE=${API_TITLE:-Document Verification API (Chandra + Qwen)}
+      - API_VERSION=${API_VERSION:-2.0.0}
+      
+      # Logging
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      
+      # Security Settings
+      - API_TOKEN=${API_TOKEN:-}
+      - SWAGGER_PASSWORD=${SWAGGER_PASSWORD:-}
+      - BEARER_TOKEN=${BEARER_TOKEN:-}
+      
+      # Celery Configuration
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      
+      # Webhook Configuration
+      - WEBHOOK_ENABLE=${WEBHOOK_ENABLE:-false}
+      - WEBHOOK_URL=${WEBHOOK_URL:-}
+      - WEBHOOK_TOKEN=${WEBHOOK_TOKEN:-}
+      
+      # Temporary directory configuration
+      - TMPDIR=/tmp
+      - TMP=/tmp
+    volumes:
+      # Mount prompts directory if you want to edit prompts without rebuilding
+      - ./prompts:/app/prompts:ro
+    tmpfs:
+      # Mount /tmp as tmpfs with 2GB space
+      - /tmp:rw,noexec,nosuid,size=2g
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - doc-verifier-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5002/api/v1/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    extra_hosts:
+      # Allow access to host machine's Qwen server
+      - "host.docker.internal:host-gateway"
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chandra-doc-verifier-worker
+    command: celery -A core.celery worker --loglevel=info --concurrency=2
+    environment:
+      # Chandra OCR Configuration
+      - CHANDRA_MODEL_NAME=${CHANDRA_MODEL_NAME:-datalab-to/chandra-v1}
+      - CHANDRA_INFERENCE_MODE=${CHANDRA_INFERENCE_MODE:-hf}
+      - CHANDRA_SERVER_URL=${CHANDRA_SERVER_URL:-}
+      - CHANDRA_MAX_OUTPUT_TOKENS=${CHANDRA_MAX_OUTPUT_TOKENS:-100000}
+      - CHANDRA_INCLUDE_IMAGES=${CHANDRA_INCLUDE_IMAGES:-false}
+      - CHANDRA_INCLUDE_HEADERS_FOOTERS=${CHANDRA_INCLUDE_HEADERS_FOOTERS:-true}
+      
+      # Qwen2.5 Configuration
+      - QWEN_SERVER_URL=${QWEN_SERVER_URL:-http://host.docker.internal:8000}
+      - QWEN_TEMPERATURE=${QWEN_TEMPERATURE:-0.7}
+      - QWEN_MAX_TOKENS=${QWEN_MAX_TOKENS:-2000}
+      - QWEN_TIMEOUT_SECONDS=${QWEN_TIMEOUT_SECONDS:-120}
+      - QWEN_CONTEXT_LIMIT=${QWEN_CONTEXT_LIMIT:-32768}
+      
+      # Model Configuration (legacy compatibility)
+      - DEFAULT_MODEL=${DEFAULT_MODEL:-Chandra + Qwen2.5-7B-Instruct}
+      - DEFAULT_TEMPERATURE=${DEFAULT_TEMPERATURE:-0.7}
+      - DEFAULT_MAX_TOKENS=${DEFAULT_MAX_TOKENS:-2000}
+      - API_TIMEOUT_SECONDS=${API_TIMEOUT_SECONDS:-120}
+      
+      # Preprocessing Mode (per document type)
+      - PREPROCESSING_INDEX_2=${PREPROCESSING_INDEX_2:-0}
+      - PREPROCESSING_NOC=${PREPROCESSING_NOC:-1}
+      - PREPROCESSING_NO_DUES=${PREPROCESSING_NO_DUES:-1}
+      
+      # Image Optimization Settings
+      - MAX_IMAGE_WIDTH=${MAX_IMAGE_WIDTH:-1536}
+      - MAX_IMAGE_HEIGHT=${MAX_IMAGE_HEIGHT:-1536}
+      - JPEG_QUALITY=${JPEG_QUALITY:-85}
+      - ENABLE_AUTO_CROP=${ENABLE_AUTO_CROP:-false}
+      - ENABLE_GRAYSCALE=${ENABLE_GRAYSCALE:-false}
+      
+      # Embedding Model
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-intfloat/multilingual-e5-base}
+      - EMBEDDING_DIMENSION=${EMBEDDING_DIMENSION:-768}
+      
+      # API Configuration
+      - API_HOST=0.0.0.0
+      - API_PORT=5002
+      - API_TITLE=${API_TITLE:-Document Verification API (Chandra + Qwen)}
+      - API_VERSION=${API_VERSION:-2.0.0}
+      
+      # Logging
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      
+      # Security Settings
+      - API_TOKEN=${API_TOKEN:-}
+      - SWAGGER_PASSWORD=${SWAGGER_PASSWORD:-}
+      - BEARER_TOKEN=${BEARER_TOKEN:-}
+      
+      # Celery Configuration
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      
+      # Webhook Configuration
+      - WEBHOOK_ENABLE=${WEBHOOK_ENABLE:-false}
+      - WEBHOOK_URL=${WEBHOOK_URL:-}
+      - WEBHOOK_TOKEN=${WEBHOOK_TOKEN:-}
+      
+      # Temporary directory configuration
+      - TMPDIR=/tmp
+      - TMP=/tmp
+    volumes:
+      - ./prompts:/app/prompts:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=2g
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    deploy:
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+    restart: unless-stopped
+    networks:
+      - doc-verifier-network
+    extra_hosts:
+      # Allow access to host machine's Qwen server
+      - "host.docker.internal:host-gateway"
+
+networks:
+  doc-verifier-network:
+    driver: bridge
